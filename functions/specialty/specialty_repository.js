@@ -48,6 +48,16 @@ function getDescendantIds(uid, specialtiesById, descendantIds = new Set()) {
   return descendantIds;
 }
 
+async function getSpecialtyAndSubspecialtyIds(uid) {
+  const specialties = await getFirestore()
+      .collection(specialtyCollection)
+      .get();
+  const specialtiesById = new Map(
+      specialties.docs.map((doc) => [doc.id, doc.data()]));
+
+  return new Set([uid, ...getDescendantIds(uid, specialtiesById)]);
+}
+
 // Resolves specialties, but stops when no specialty or an ancestor specialty is found
 function resolveSubspecialties(uid, specialtiesById, ancestorIds = []) {
   const specialty = specialtiesById.get(uid);
@@ -85,5 +95,6 @@ async function getSpecialtiesStartingWith(name) {
 module.exports = {
   getSpecialty,
   getSpecialtyIdByName,
+  getSpecialtyAndSubspecialtyIds,
   getSpecialtiesStartingWith
 };

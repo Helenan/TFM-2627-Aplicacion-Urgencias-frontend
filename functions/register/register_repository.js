@@ -1,6 +1,7 @@
 const { getFirestore } = require("firebase-admin/firestore");
 const { HttpsError } = require("firebase-functions/v2/https");
 const userRepository = require("../users/user_repository");
+const specialtyRepository = require("../specialty/specialty_repository");
 
 registerCollection = "registros";
 
@@ -40,7 +41,13 @@ async function registerPatient(register, creatorUid) {
     const nurses = await userRepository.getUsersByRole("nurse");
     const openRegisters = (await getOpenRegisters()).docs;
 
-    const availableDoctors = doctors.docs.filter((doc) => doc.id !== creatorUid);
+    const acceptedSpecialtyIds =
+        await specialtyRepository.getSpecialtyAndSubspecialtyIds(
+            register.specialtyId);
+
+    const availableDoctors = doctors.docs.filter((doc) =>
+        doc.id !== creatorUid &&
+        acceptedSpecialtyIds.has(doc.data().specialityId));
 
     const otherDoctor = pickLeastBusy(availableDoctors, openRegisters, "doctor");
     const nurse = pickLeastBusy(nurses.docs, openRegisters, "nurse");

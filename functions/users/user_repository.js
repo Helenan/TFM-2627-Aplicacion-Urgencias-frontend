@@ -22,8 +22,10 @@ async function getUsersByRole(role) {
 }
 
 async function createUser(email, password, user) {
+  let userAuthRecord;
+
   try {
-    const userAuthRecord = await getAuth().createUser({
+    userAuthRecord = await getAuth().createUser({
         email: email.trim(),
         password: password
     });
@@ -50,7 +52,7 @@ async function createUser(email, password, user) {
       try {
         await getAuth().deleteUser(userAuthRecord.uid);
       } catch (rollbackError) {
-        console.error("Failed to rollback:", error);
+        console.error("Failed to rollback:", rollbackError);
       }
     }
 

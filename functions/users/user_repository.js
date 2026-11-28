@@ -14,9 +14,18 @@ async function getUser(uid) {
   return userDoc;
 }
 
+async function getUsersByRole(role) {
+  return await getFirestore()
+      .collection(userCollection)
+      .where('role', '==', role)
+      .get();
+}
+
 async function createUser(email, password, user) {
+  let userAuthRecord;
+
   try {
-    const userAuthRecord = await getAuth().createUser({
+    userAuthRecord = await getAuth().createUser({
         email: email.trim(),
         password: password
     });
@@ -43,7 +52,7 @@ async function createUser(email, password, user) {
       try {
         await getAuth().deleteUser(userAuthRecord.uid);
       } catch (rollbackError) {
-        console.error("Failed to rollback:", error);
+        console.error("Failed to rollback:", rollbackError);
       }
     }
 
@@ -64,6 +73,7 @@ async function deleteUser(uid) {
 
 module.exports = {
   getUser,
+  getUsersByRole,
   createUser,
   deleteUser
 };

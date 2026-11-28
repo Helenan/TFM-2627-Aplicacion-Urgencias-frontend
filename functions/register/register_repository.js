@@ -21,6 +21,14 @@ async function getOpenRegisters() {
       .get();
 }
 
+async function getOpenRegisterByIdentityDocument(identityDocument) {
+  return await getFirestore()
+      .collection(registerCollection)
+      .where('isOpen', '==', true)
+      .where('patient.identityDocument', '==', identityDocument)
+      .get();
+}
+
 function pickLeastBusy(userDocs, registerDocs, assignedField) {
   const loads = userDocs.map((user) => registerDocs
       .filter((register) => register.data()[assignedField] === user.id)
@@ -31,25 +39,37 @@ function pickLeastBusy(userDocs, registerDocs, assignedField) {
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
+// Doctors with the specialty or any of its subspecialties are accepted
+async function pickDoctorForSpecialty(specialtyId, openRegisters, excludedUid) {
+  const doctors = await userRepository.getUsersByRole("doctor");
+  const acceptedSpecialtyIds =
+      await specialtyRepository.getSpecialtyAndSubspecialtyIds(specialtyId);
+
+  const availableDoctors = doctors.docs.filter((doc) =>
+      doc.id !== excludedUid &&
+      acceptedSpecialtyIds.has(doc.data().specialityId));
+
+  return pickLeastBusy(availableDoctors, openRegisters, "doctor");
+}
+
+async function updateRegister(registerRef, changes) {
+  await registerRef.update({
+    ...changes,
+    updatedAt: Date.now()
+  });
+}
+
 async function registerPatient(register, creatorUid) {
   try {
     const registerRef = getFirestore()
         .collection(registerCollection)
         .doc();
 
-    const doctors = await userRepository.getUsersByRole("doctor");
     const nurses = await userRepository.getUsersByRole("nurse");
     const openRegisters = (await getOpenRegisters()).docs;
 
-    const acceptedSpecialtyIds =
-        await specialtyRepository.getSpecialtyAndSubspecialtyIds(
-            register.specialtyId);
-
-    const availableDoctors = doctors.docs.filter((doc) =>
-        doc.id !== creatorUid &&
-        acceptedSpecialtyIds.has(doc.data().specialityId));
-
-    const otherDoctor = pickLeastBusy(availableDoctors, openRegisters, "doctor");
+    const otherDoctor = await pickDoctorForSpecialty(
+        register.specialtyId, openRegisters, creatorUid);
     const nurse = pickLeastBusy(nurses.docs, openRegisters, "nurse");
 
     await registerRef.create({
@@ -65,11 +85,15 @@ async function registerPatient(register, creatorUid) {
   } catch (error) {
     console.error("Patient register failed:", error);
 
-    throw new HttpsError("internal", "Unable to register patient, something went wrong.");
+    throw new HttpsError("internal", "Ha ocurrido un error al registrar al paciente.");
   }
 }
 
 module.exports = {
   getRegister,
+  getOpenRegisters,
+  getOpenRegisterByIdentityDocument,
+  pickDoctorForSpecialty,
+  updateRegister,
   registerPatient
 };

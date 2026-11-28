@@ -6,6 +6,8 @@ import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/error_banner.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/nav_entry.dart';
 
 import '../../app/routes.dart';
+import '../register/register_list.dart';
+import '../users/data/enums/user_role.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -18,6 +20,7 @@ class _HomePageState extends State<HomePage> {
   final authorization = AuthorizationService();
   bool _isAdmin = false;
   bool _isDoctor = false;
+  bool _isNurse = false;
 
   @override
   void initState() {
@@ -26,14 +29,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _checkUser() async {
-    final admin = await authorization.isAdmin();
-    final doctor = await authorization.isDoctor();
+    final role = await authorization.getCurrentRole();
 
     if (!mounted) return;
 
     setState(() {
-      _isAdmin = admin;
-      _isDoctor = doctor;
+      _isAdmin = role == UserRole.admin;
+      _isDoctor = role == UserRole.doctor;
+      _isNurse = role == UserRole.nurse;
     });
   }
 
@@ -111,58 +114,60 @@ class _HomePageState extends State<HomePage> {
               ],
             )
           : null,
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              if (_isAdmin)
-                Card(
-                  clipBehavior: Clip.hardEdge,
-                  color: Colors.white70,
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.pushNamed(context, AppRoutes.user);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(20.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.person_add_alt_1,
-                                size: 24,
-                                color: Colors.blue,
-                              ),
-                              const SizedBox(width: 12),
-                              const Text(
-                                'Crear usuario',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
+      body: _isDoctor || _isNurse
+          ? SafeArea(child: RegisterList(isDoctor: _isDoctor))
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    if (_isAdmin)
+                      Card(
+                        clipBehavior: Clip.hardEdge,
+                        color: Colors.white70,
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.pushNamed(context, AppRoutes.user);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(20.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.person_add_alt_1,
+                                      size: 24,
+                                      color: Colors.blue,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    const Text(
+                                      'Crear usuario',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Registrar un nuevo usuario.',
-                            style: TextStyle(
-                              color: Colors.black87,
-                              fontSize: 14,
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'Registrar un nuevo usuario.',
+                                  style: TextStyle(
+                                    color: Colors.black87,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
     );
   }
 }

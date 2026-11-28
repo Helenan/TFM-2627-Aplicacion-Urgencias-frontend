@@ -42,7 +42,7 @@ async function createPatient(patient) {
   } catch (error) {
     console.error("Patient creation failed:", error);
 
-    throw new HttpsError("internal", "Unable to create patient, something went wrong.");
+    throw new HttpsError("internal", "Ha ocurrido un error al crear el paciente.");
   }
 }
 
@@ -65,7 +65,7 @@ async function updatePatient(uid, patient) {
   } catch (error) {
     console.error("Patient update failed:", error);
 
-    throw new HttpsError("internal", "Unable to update patient, something went wrong.");
+    throw new HttpsError("internal", "Ha ocurrido un error al atualizar el paciente.");
   }
 }
 

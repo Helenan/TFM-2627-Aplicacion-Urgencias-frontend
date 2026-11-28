@@ -16,4 +16,5 @@ class AppColors {
 
   static const error = Color(0xFFA03030);
   static const errorBackground = Color(0xFFFAA0A0);
+  static const alert = Color(0xFFD91E1E);
 }

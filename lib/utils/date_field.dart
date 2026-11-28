@@ -9,11 +9,13 @@ class DateField extends StatefulWidget {
   final String dateTooOldText;
   final String hintText;
   DateFormat? dateFormat;
+  final bool readOnly;
 
   DateField({
     super.key,
     required this.dateController,
     required this.submit,
+    this.readOnly = false,
     this.label = 'Fecha',
     this.errorText = 'Introduce una fecha válida',
     this.dateTooOldText = 'Introduce una fecha más reciente',
@@ -65,14 +67,19 @@ class _DateFieldState extends State<DateField> {
 
         TextFormField(
           controller: widget.dateController,
+          readOnly: widget.readOnly,
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
-            suffixIcon: IconButton(
-              icon: const Icon(Icons.calendar_month_sharp),
-              onPressed: selectDate,
-            ),
+            suffixIcon: widget.readOnly
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.calendar_month_sharp),
+                    onPressed: selectDate,
+                  ),
           ),
           validator: (value) {
+            if (widget.readOnly) return null;
+
             final date = value?.trim() ?? '';
             if (date.isEmpty) {
               return widget.hintText;

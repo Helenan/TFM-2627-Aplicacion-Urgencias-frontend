@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/features/register/data/enums/allergy_knowledge.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/features/register/data/enums/biological_sex.dart';
@@ -14,13 +15,17 @@ import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/querying_text_field
 import '../../services/register_service.dart';
 import '../../utils/error_banner.dart';
 import '../../utils/sucess_banner.dart';
+import '../users/data/user.dart';
 import 'data/enums/blood_group.dart';
 import 'data/patient.dart';
 import 'data/patient_register.dart';
 import 'data/specialty.dart';
 
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key});
+  final PatientRegister? register;
+  final bool isDoctor;
+
+  const RegisterPage({super.key, this.register, this.isDoctor = true});
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -39,6 +44,11 @@ class _RegisterPageState extends State<RegisterPage> {
   final _chronicDiseasesController = TextEditingController();
   final _otherConditionsController = TextEditingController();
   final _specialtyController = TextEditingController();
+  final _treatmentController = TextEditingController();
+
+  bool get _isEditing => widget.register != null;
+
+  bool get _canEditClinicalData => !_isEditing || widget.isDoctor;
 
   BiologicalSex _selectedBiologicalSex = BiologicalSex.unspecified;
   AllergyKnowledge _selectedAllergyKnowledge = AllergyKnowledge.unknown;
@@ -48,6 +58,48 @@ class _RegisterPageState extends State<RegisterPage> {
   Specialty? _selectedSpecialty;
 
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final register = widget.register;
+
+    if (register == null) return;
+
+    patient = register.patient;
+    _identityController.text = register.patient.identityDocument;
+    _symptomsController.text = register.symptoms;
+    _treatmentController.text = register.treatment ?? "";
+    _specialtyController.text = register.specialty.name;
+    _selectedSpecialty = register.specialty;
+    _fillPatientData();
+  }
+
+  Future<bool> _confirmSpecialtyChange() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cambiar especialidad'),
+        content: const Text(
+          'Si no tienes la nueva especialidad, el registro puede asignarse a '
+          'otro doctor y dejarías de verlo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+
+    return confirmed ?? false;
+  }
 
   void _fillPatientData() {
     if (patient != null) {
@@ -89,6 +141,13 @@ class _RegisterPageState extends State<RegisterPage> {
       return;
     }
 
+    final existingRegister = widget.register;
+
+    if (existingRegister != null &&
+        _selectedSpecialty!.name != existingRegister.specialty.name) {
+      if (!await _confirmSpecialtyChange() || !mounted) return;
+    }
+
     setState(() => _isSubmitting = true);
 
     final identityDocument = _identityController.text.trim();
@@ -114,19 +173,35 @@ class _RegisterPageState extends State<RegisterPage> {
     );
 
     try {
-      await RegisterService().registerPatient(
-        PatientRegister(
-          patient: formPatient,
-          symptoms: _symptomsController.text.trim(),
-          specialty: _selectedSpecialty!,
-        ),
-      );
+      if (existingRegister == null) {
+        await RegisterService().registerPatient(
+          PatientRegister(
+            patient: formPatient,
+            symptoms: _symptomsController.text.trim(),
+            specialty: _selectedSpecialty!,
+          ),
+        );
+      } else {
+        await RegisterService().updateRegister(
+          existingRegister.copyWith(
+            patient: formPatient,
+            symptoms: _symptomsController.text.trim(),
+            treatment: _treatmentController.text.trim(),
+            specialty: _selectedSpecialty!,
+          ),
+        );
+      }
 
       if (!mounted) {
         return;
       }
-      Navigator.pop(context);
-      showSuccessBanner(context, 'Registro creado correctamente.');
+      Navigator.pop(context, true);
+      showSuccessBanner(
+        context,
+        _isEditing
+            ? 'Registro actualizado correctamente.'
+            : 'Registro creado correctamente.',
+      );
     } catch (e) {
       if (!mounted) return;
 
@@ -134,9 +209,25 @@ class _RegisterPageState extends State<RegisterPage> {
 
       showErrorBanner(
         context,
-        'Ha ocurrido un error al crear el registro. Pruebe otra vez en unos minutos y si el problema persiste contacte con el administrador.',
+        e is FirebaseFunctionsException && e.code == 'already-exists'
+            ? 'El paciente ya tiene un registro abierto.'
+            : 'Ha ocurrido un error al guardar el registro. Pruebe otra vez en unos minutos y si el problema persiste contacte con el administrador.',
       );
     }
+  }
+
+  List<Widget> _buildStaffField(String label, User? user) {
+    return [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 10),
+      TextFormField(
+        initialValue: user == null
+            ? 'Sin asignar'
+            : '${user.firstName} ${user.lastName}',
+        readOnly: true,
+      ),
+      const SizedBox(height: 22),
+    ];
   }
 
   @override
@@ -144,6 +235,12 @@ class _RegisterPageState extends State<RegisterPage> {
     return PopScope(
       canPop: !_isSubmitting,
       child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _isEditing ? 'Detalles del registro' : 'Registrar un paciente',
+          ),
+          centerTitle: true,
+        ),
         body: Stack(
           children: [
             SafeArea(
@@ -163,29 +260,16 @@ class _RegisterPageState extends State<RegisterPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Row(
-                                  children: [
-                                    Transform.translate(
-                                      offset: const Offset(-24, 0),
-                                      child: IconButton(
-                                        icon: const Icon(Icons.arrow_back),
-                                        tooltip: 'Volver',
-                                        onPressed: () => Navigator.pop(context),
-                                      ),
-                                    ),
-                                    const Expanded(
-                                      child: Text(
-                                        'Registrar un paciente',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(fontSize: 20),
-                                      ),
-                                    ),
-                                    // Keeps the title centered, balancing the arrow
-                                    const SizedBox(width: 48),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 36),
+                                if (_isEditing) ...[
+                                  ..._buildStaffField(
+                                    'Doctor',
+                                    widget.register!.doctor,
+                                  ),
+                                  ..._buildStaffField(
+                                    'Enfermero/a',
+                                    widget.register!.nurse,
+                                  ),
+                                ],
 
                                 Text(
                                   'DNI/NIE/NIF',
@@ -194,30 +278,36 @@ class _RegisterPageState extends State<RegisterPage> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                QueryingTextField(
-                                  controller: _identityController,
-                                  queryMethod: PatientService().queryPatient,
-                                  displayItem: (patient) =>
-                                      '${patient.identityDocument} | ${patient.firstName} ${patient.lastName}',
-                                  selectedText: (patient) =>
-                                      patient.identityDocument,
-                                  onSelected: (patient) {
-                                    this.patient = patient;
-                                    _fillPatientData();
-                                  },
-                                  onChanged: (value) {
-                                    patient = null;
-                                  },
-                                  validator: (value) {
-                                    if (value != null &&
-                                        !RegExp(r'^[0-9]{8}[A-Z]$')
-                                            .hasMatch(value)) {
-                                      return "Debe introducir un DNI válido.";
-                                    }
+                                if (_isEditing)
+                                  TextFormField(
+                                    controller: _identityController,
+                                    readOnly: true,
+                                  )
+                                else
+                                  QueryingTextField(
+                                    controller: _identityController,
+                                    queryMethod: PatientService().queryPatient,
+                                    displayItem: (patient) =>
+                                        '${patient.identityDocument} | ${patient.firstName} ${patient.lastName}',
+                                    selectedText: (patient) =>
+                                        patient.identityDocument,
+                                    onSelected: (patient) {
+                                      this.patient = patient;
+                                      _fillPatientData();
+                                    },
+                                    onChanged: (value) {
+                                      patient = null;
+                                    },
+                                    validator: (value) {
+                                      if (value != null &&
+                                          !RegExp(r'^[0-9]{8}[A-Z]$')
+                                              .hasMatch(value)) {
+                                        return "Debe introducir un DNI válido.";
+                                      }
 
-                                    return null;
-                                  },
-                                ),
+                                      return null;
+                                    },
+                                  ),
 
                                 const SizedBox(height: 22),
 
@@ -230,6 +320,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                 TextFormField(
                                   controller: _nameController,
+                                  readOnly: _isEditing,
                                   textInputAction: TextInputAction.done,
                                   onFieldSubmitted: (_) => () {},
                                   validator: (value) {
@@ -252,6 +343,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                 TextFormField(
                                   controller: _surnameController,
+                                  readOnly: _isEditing,
                                   textInputAction: TextInputAction.done,
                                   onFieldSubmitted: (_) => () {},
                                   validator: (value) {
@@ -269,12 +361,14 @@ class _RegisterPageState extends State<RegisterPage> {
                                   label: 'Fecha de nacimiento',
                                   dateController: _dateController,
                                   submit: () {},
+                                  readOnly: _isEditing,
                                 ),
 
                                 const SizedBox(height: 22),
 
                                 BiologicalSexSelect(
                                   selected: _selectedBiologicalSex,
+                                  enabled: !_isEditing,
                                   onChanged: (value) {
                                     setState(() {
                                       _selectedBiologicalSex =
@@ -286,6 +380,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                 BloodGroupSelect(
                                   selected: _selectedBloodGroup,
+                                  enabled: _canEditClinicalData,
                                   onChanged: (value) {
                                     setState(() {
                                       _selectedBloodGroup =
@@ -300,6 +395,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                   TextFormField(
                                     controller: _otherBloodGroupController,
+                                    readOnly: !_canEditClinicalData,
                                     textInputAction: TextInputAction.done,
                                     decoration: const InputDecoration(
                                       hintText:
@@ -415,6 +511,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                 TextFormField(
                                   controller: _symptomsController,
+                                  readOnly: !_canEditClinicalData,
                                   textInputAction: TextInputAction.done,
                                   onFieldSubmitted: (_) => () {},
                                   minLines: 4,
@@ -428,6 +525,26 @@ class _RegisterPageState extends State<RegisterPage> {
                                   },
                                 ),
 
+                                if (_isEditing) ...[
+                                  const SizedBox(height: 22),
+
+                                  Text(
+                                    'Tratamiento',
+                                    textAlign: TextAlign.left,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  TextFormField(
+                                    controller: _treatmentController,
+                                    readOnly: !_canEditClinicalData,
+                                    minLines: 3,
+                                    maxLines: 8,
+                                  ),
+                                ],
+
                                 const SizedBox(height: 22),
 
                                 Text(
@@ -437,28 +554,35 @@ class _RegisterPageState extends State<RegisterPage> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                QueryingTextField(
-                                  controller: _specialtyController,
-                                  queryMethod: SpecialtyService().querySpecialty,
-                                  displayItem: (specialty) => specialty.name,
-                                  childrenOf: (specialty) =>
-                                      specialty.subspecialties,
-                                  optionsMaxHeight: 300,
-                                  hintText: 'Busca una especialidad',
-                                  onSelected: (specialty) {
-                                    _selectedSpecialty = specialty;
-                                  },
-                                  onChanged: (value) {
-                                    _selectedSpecialty = null;
-                                  },
-                                  validator: (value) {
-                                    if (_selectedSpecialty == null) {
-                                      return 'Seleccione una especialidad de la lista';
-                                    }
+                                if (_canEditClinicalData)
+                                  QueryingTextField(
+                                    controller: _specialtyController,
+                                    queryMethod:
+                                        SpecialtyService().querySpecialty,
+                                    displayItem: (specialty) => specialty.name,
+                                    childrenOf: (specialty) =>
+                                        specialty.subspecialties,
+                                    optionsMaxHeight: 300,
+                                    hintText: 'Busca una especialidad',
+                                    onSelected: (specialty) {
+                                      _selectedSpecialty = specialty;
+                                    },
+                                    onChanged: (value) {
+                                      _selectedSpecialty = null;
+                                    },
+                                    validator: (value) {
+                                      if (_selectedSpecialty == null) {
+                                        return 'Seleccione una especialidad de la lista';
+                                      }
 
-                                    return null;
-                                  },
-                                ),
+                                      return null;
+                                    },
+                                  )
+                                else
+                                  TextFormField(
+                                    controller: _specialtyController,
+                                    readOnly: true,
+                                  ),
 
                                 const SizedBox(height: 16),
 
@@ -466,7 +590,11 @@ class _RegisterPageState extends State<RegisterPage> {
                                   height: 52,
                                   child: ElevatedButton(
                                     onPressed: _isSubmitting ? null : _submit,
-                                    child: const Text('Crear registro'),
+                                    child: Text(
+                                      _isEditing
+                                          ? 'Guardar cambios'
+                                          : 'Crear registro',
+                                    ),
                                   ),
                                 ),
 

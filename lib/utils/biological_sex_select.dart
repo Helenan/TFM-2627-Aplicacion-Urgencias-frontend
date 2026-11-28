@@ -9,11 +9,13 @@ class BiologicalSexSelect extends StatefulWidget {
   final String label;
   final String errorText;
   final String hintText;
+  final bool enabled;
 
   const BiologicalSexSelect({
     super.key,
     required this.selected,
     required this.onChanged,
+    this.enabled = true,
     this.label = 'Sexo biológico',
     this.errorText = 'Introduce un sexo biológico',
     this.hintText = 'Sexo biológico del paciente',
@@ -41,7 +43,7 @@ class _BiologicalSexSelectState extends State<BiologicalSexSelect> {
           items: BiologicalSex.values.map((sex) {
             return DropdownMenuItem(value: sex, child: Text(sex.displayName));
           }).toList(),
-          onChanged: widget.onChanged,
+          onChanged: widget.enabled ? widget.onChanged : null,
         ),
       ],
     );

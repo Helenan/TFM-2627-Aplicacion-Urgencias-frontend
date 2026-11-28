@@ -9,11 +9,13 @@ class BloodGroupSelect extends StatefulWidget {
   final String label;
   final String errorText;
   final String hintText;
+  final bool enabled;
 
   const BloodGroupSelect({
     super.key,
     required this.selected,
     required this.onChanged,
+    this.enabled = true,
     this.label = 'Grupo sanguíneo',
     this.errorText = 'Introduce un grupo sanguíneo',
     this.hintText = 'Grupo sanguíneo del paciente',
@@ -44,7 +46,7 @@ class _BloodGroupSelectState extends State<BloodGroupSelect> {
               child: Text(group.displayName),
             );
           }).toList(),
-          onChanged: widget.onChanged,
+          onChanged: widget.enabled ? widget.onChanged : null,
         ),
       ],
     );

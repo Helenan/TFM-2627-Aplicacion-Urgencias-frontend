@@ -46,7 +46,7 @@ async function createUser(email, password, user) {
     console.error("User creation failed:", error);
 
     if (error.code === "auth/email-already-exists") {
-      throw new HttpsError("already-exists", "An account with this name already exists.");
+      throw new HttpsError("already-exists", "Ya existe un usuario asociado a este correo.");
     }
     else if (userAuthRecord) {
       try {
@@ -56,7 +56,7 @@ async function createUser(email, password, user) {
       }
     }
 
-    throw new HttpsError("internal", "Unable to create user, something went wrong.");
+    throw new HttpsError("internal", "Ha ocurrido un error al crear el usuario.");
   }
 }
 

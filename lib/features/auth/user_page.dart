@@ -102,6 +102,10 @@ class _UserPageState extends State<UserPage> {
     return PopScope(
       canPop: !_isSubmitting,
       child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Añadir un usuario'),
+          centerTitle: true,
+        ),
         body: Stack(
           children: [
             SafeArea(
@@ -121,14 +125,6 @@ class _UserPageState extends State<UserPage> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Text(
-                                  'Añadir un usuario',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 20),
-                                ),
-
-                                const SizedBox(height: 36),
-
                                 Text(
                                   'Nombre',
                                   textAlign: TextAlign.left,

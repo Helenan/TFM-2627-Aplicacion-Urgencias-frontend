@@ -1,6 +1,24 @@
 const userRepository = require('./user_repository');
 const specialtyRepository = require('../specialty/specialty_repository');
+const specialtyFunctions = require('../specialty/specialty_functions');
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+
+exports.resolveUser = async (uid) => {
+  const userDoc = uid ? await userRepository.getUser(uid) : null;
+
+  if (!userDoc?.exists) {
+    return null;
+  }
+
+  const { role, mail, firstName, lastName, specialityId } = userDoc.data();
+  const user = { type: role, role, mail, firstName, lastName };
+
+  if (role === "doctor") {
+    user.speciality = await specialtyFunctions.resolveSpecialty(specialityId);
+  }
+
+  return user;
+};
 
 exports.createUser = onCall(async (request) => {
   console.log("Called 'createUser'")

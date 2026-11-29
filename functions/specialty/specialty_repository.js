@@ -6,7 +6,7 @@ specialtyCollection = "especialidades";
 async function getSpecialty(uid) {
   const specialtyDoc = await getFirestore()
       .collection(specialtyCollection)
-      .where('uid', '==', uid)
+      .doc(uid)
       .get();
 
   return specialtyDoc;

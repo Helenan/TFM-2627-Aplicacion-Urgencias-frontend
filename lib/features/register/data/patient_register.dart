@@ -19,6 +19,7 @@ abstract class PatientRegister with _$PatientRegister {
     // Medication/treatment prescribed for their care in the emergency room
     String? treatment,
     @Default(true) bool isOpen,
+    DateTime? createdAt,
     @JsonKey(toJson: _registerStaffToJson, fromJson: _registerStaffFromJson)
     User? doctor,
     @JsonKey(toJson: _registerStaffToJson, fromJson: _registerStaffFromJson)

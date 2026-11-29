@@ -25,6 +25,43 @@ const editablePatientFields = {
   ]
 };
 
+exports.reassignOpenRegisters = async (uid, role) => {
+    if (role !== "doctor" && role !== "nurse") {
+      return;
+    }
+
+    const openRegisters = (await registerRepository.getOpenRegisters()).docs
+        .map((doc) => {
+          const data = doc.data();
+
+          return { ref: doc.ref, data: () => data };
+        });
+    const userRegisters = openRegisters
+        .filter((register) => register.data()[role] === uid);
+    const reassignments = [];
+
+    for (const register of userRegisters) {
+      const newUser = role === "doctor"
+          ? await registerRepository.pickDoctorForSpecialty(
+              register.data().specialtyId, openRegisters, uid)
+          : await registerRepository.pickNurse(openRegisters, uid);
+
+      if (!newUser) {
+        throw new HttpsError(
+          "failed-precondition",
+          "No hay ningún usuario que pueda hacerse cargo de sus registros abiertos."
+        );
+      }
+
+      register.data()[role] = newUser.id;
+      reassignments.push({ ref: register.ref, changes: { [role]: newUser.id } });
+    }
+
+    for (const { ref, changes } of reassignments) {
+      await registerRepository.updateRegister(ref, changes);
+    }
+};
+
 exports.getAssignedRegisters = onCall(async (request) => {
     console.log("Called 'getAssignedRegisters'")
 

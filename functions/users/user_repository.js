@@ -1,6 +1,7 @@
 const { getFirestore } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const { HttpsError } = require("firebase-functions/v2/https");
+const { normalize } = require("../utils/text_utils");
 
 firestore = getFirestore();
 userCollection = "usuarios";
@@ -19,6 +20,32 @@ async function getUsersByRole(role) {
       .collection(userCollection)
       .where('role', '==', role)
       .get();
+}
+
+async function getUsersMatching(text) {
+  const users = await getFirestore()
+      .collection(userCollection)
+      .get();
+  const search = normalize(text.trim());
+  const fullName = (doc) => normalize(
+      `${doc.data().firstName} ${doc.data().lastName}`);
+
+  return users.docs
+      .filter((doc) => fullName(doc).includes(search) ||
+          normalize(doc.data().mail ?? "").includes(search))
+      .sort((a, b) => fullName(a).localeCompare(fullName(b)));
+}
+
+async function getUserUidByMail(mail) {
+  try {
+    return (await getAuth().getUserByEmail(mail)).uid;
+  } catch (error) {
+    if (error.code === "auth/user-not-found") {
+      return null;
+    }
+
+    throw error;
+  }
 }
 
 async function createUser(email, password, user) {
@@ -74,6 +101,8 @@ async function deleteUser(uid) {
 module.exports = {
   getUser,
   getUsersByRole,
+  getUsersMatching,
+  getUserUidByMail,
   createUser,
   deleteUser
 };

@@ -1,5 +1,6 @@
 const { getFirestore } = require("firebase-admin/firestore");
 const { HttpsError } = require("firebase-functions/v2/https");
+const { normalize } = require("../utils/text_utils");
 
 specialtyCollection = "especialidades";
 
@@ -30,11 +31,6 @@ async function getSpecialtyIdByName(name) {
   }
 
   return specialties.docs[0].id;
-}
-
-// Normalizes text to lowercase with no diacritics
-function normalize(text) {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
 function getDescendantIds(uid, specialtiesById, descendantIds = new Set()) {

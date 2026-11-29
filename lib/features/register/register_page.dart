@@ -20,6 +20,7 @@ import 'data/enums/blood_group.dart';
 import 'data/patient.dart';
 import 'data/patient_register.dart';
 import 'data/specialty.dart';
+import '../../utils/app_text_field.dart';
 
 class RegisterPage extends StatefulWidget {
   final PatientRegister? register;
@@ -220,7 +221,7 @@ class _RegisterPageState extends State<RegisterPage> {
     return [
       Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 10),
-      TextFormField(
+      AppTextField(
         initialValue: user == null
             ? 'Sin asignar'
             : '${user.firstName} ${user.lastName}',
@@ -279,7 +280,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                 const SizedBox(height: 10),
 
                                 if (_isEditing)
-                                  TextFormField(
+                                  AppTextField(
                                     controller: _identityController,
                                     readOnly: true,
                                   )
@@ -318,7 +319,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                TextFormField(
+                                AppTextField(
                                   controller: _nameController,
                                   readOnly: _isEditing,
                                   textInputAction: TextInputAction.done,
@@ -341,7 +342,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                TextFormField(
+                                AppTextField(
                                   controller: _surnameController,
                                   readOnly: _isEditing,
                                   textInputAction: TextInputAction.done,
@@ -393,7 +394,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                     BloodGroup.other) ...[
                                   const SizedBox(height: 10),
 
-                                  TextFormField(
+                                  AppTextField(
                                     controller: _otherBloodGroupController,
                                     readOnly: !_canEditClinicalData,
                                     textInputAction: TextInputAction.done,
@@ -509,7 +510,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                 ),
                                 const SizedBox(height: 10),
 
-                                TextFormField(
+                                AppTextField(
                                   controller: _symptomsController,
                                   readOnly: !_canEditClinicalData,
                                   textInputAction: TextInputAction.done,
@@ -537,7 +538,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                   ),
                                   const SizedBox(height: 10),
 
-                                  TextFormField(
+                                  AppTextField(
                                     controller: _treatmentController,
                                     readOnly: !_canEditClinicalData,
                                     minLines: 3,
@@ -579,7 +580,7 @@ class _RegisterPageState extends State<RegisterPage> {
                                     },
                                   )
                                 else
-                                  TextFormField(
+                                  AppTextField(
                                     controller: _specialtyController,
                                     readOnly: true,
                                   ),

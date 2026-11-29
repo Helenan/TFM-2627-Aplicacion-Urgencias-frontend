@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'app_text_field.dart';
+
 class DateField extends StatefulWidget {
   final TextEditingController dateController;
   final VoidCallback submit;
@@ -65,7 +67,7 @@ class _DateFieldState extends State<DateField> {
         ),
         const SizedBox(height: 10),
 
-        TextFormField(
+        AppTextField(
           controller: widget.dateController,
           readOnly: widget.readOnly,
           textInputAction: TextInputAction.next,

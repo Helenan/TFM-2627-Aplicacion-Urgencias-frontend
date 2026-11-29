@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../app/theme/read_only_field_theme.dart';
+
 class AppDropdown<T> extends StatelessWidget {
   final T? value;
   final List<DropdownMenuItem<T>> items;
@@ -22,7 +24,12 @@ class AppDropdown<T> extends StatelessWidget {
       items: items,
       onChanged: onChanged,
       validator: validator,
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      decoration: onChanged == null
+          ? Theme.of(context)
+                .extension<ReadOnlyFieldTheme>()!
+                .applyTo(const InputDecoration())
+          : const InputDecoration(),
+      onTap:() => FocusManager.instance.primaryFocus?.unfocus(),
     );
   }
 }

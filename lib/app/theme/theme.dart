@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'colors.dart';
+import 'read_only_field_theme.dart';
 
 class AppTheme {
   static ThemeData mainTheme = ThemeData(
@@ -38,7 +39,17 @@ class AppTheme {
         ),
       ),
     ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
+    extensions: [
+      ReadOnlyFieldTheme(
+        fillColor: AppColors.disabledBackground,
+        textColor: AppColors.textColorDisabled,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.borderColor),
+        ),
+      ),
+    ],
+    elevatedButtonTheme:ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.componentBackground,

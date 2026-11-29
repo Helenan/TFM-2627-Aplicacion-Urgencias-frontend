@@ -52,6 +52,13 @@ async function pickDoctorForSpecialty(specialtyId, openRegisters, excludedUid) {
   return pickLeastBusy(availableDoctors, openRegisters, "doctor");
 }
 
+async function pickNurse(openRegisters, excludedUid) {
+  const nurses = await userRepository.getUsersByRole("nurse");
+  const availableNurses = nurses.docs.filter((doc) => doc.id !== excludedUid);
+
+  return pickLeastBusy(availableNurses, openRegisters, "nurse");
+}
+
 async function updateRegister(registerRef, changes) {
   await registerRef.update({
     ...changes,
@@ -65,12 +72,11 @@ async function registerPatient(register, creatorUid) {
         .collection(registerCollection)
         .doc();
 
-    const nurses = await userRepository.getUsersByRole("nurse");
     const openRegisters = (await getOpenRegisters()).docs;
 
     const otherDoctor = await pickDoctorForSpecialty(
         register.specialtyId, openRegisters, creatorUid);
-    const nurse = pickLeastBusy(nurses.docs, openRegisters, "nurse");
+    const nurse = await pickNurse(openRegisters);
 
     await registerRef.create({
       ...register,
@@ -94,6 +100,7 @@ module.exports = {
   getOpenRegisters,
   getOpenRegisterByIdentityDocument,
   pickDoctorForSpecialty,
+  pickNurse,
   updateRegister,
   registerPatient
 };

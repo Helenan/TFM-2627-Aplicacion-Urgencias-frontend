@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../features/users/data/user.dart';
@@ -19,15 +21,31 @@ class UserService {
     }
   }
 
-  Future<void> deleteUser(String uid) async {
+  Future<({List<User> users, bool hasMore})> searchUsers(String text) async {
+    try {
+      final callable = _functions.httpsCallable('searchUsers');
+
+      final result = await callable.call({'text': text});
+
+      final data = jsonDecode(jsonEncode(result.data)) as Map<String, dynamic>;
+
+      return (
+        users: (data['users'] as List<dynamic>)
+            .map((user) => User.fromJson(user as Map<String, dynamic>))
+            .toList(),
+        hasMore: data['hasMore'] as bool,
+      );
+    } on FirebaseFunctionsException {
+      rethrow;
+    }
+  }
+
+  Future<void> deleteUser(User user) async {
     try {
       final callable = _functions.httpsCallable('deleteUser');
 
-      await callable.call({'uid': uid});
-    } on FirebaseFunctionsException catch (e) {
-      print('Código: ${e.code}');
-      print('Mensaje: ${e.message}');
-      print('Detalles: ${e.details}');
+      await callable.call({'user': user.toJson()});
+    } on FirebaseFunctionsException {
       rethrow;
     }
   }

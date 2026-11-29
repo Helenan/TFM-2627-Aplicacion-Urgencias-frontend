@@ -121,53 +121,67 @@ class _HomePageState extends State<HomePage> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    if (_isAdmin)
-                      Card(
-                        clipBehavior: Clip.hardEdge,
-                        color: Colors.white70,
-                        child: InkWell(
-                          onTap: () {
-                            Navigator.pushNamed(context, AppRoutes.user);
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(20.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(
-                                      Icons.person_add_alt_1,
-                                      size: 24,
-                                      color: Colors.blue,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    const Text(
-                                      'Crear usuario',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                const Text(
-                                  'Registrar un nuevo usuario.',
-                                  style: TextStyle(
-                                    color: Colors.black87,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                    if (_isAdmin) ...[
+                      _buildAdminCard(
+                        icon: Icons.person_add_alt_1,
+                        title: 'Crear usuario',
+                        description: 'Registrar un nuevo usuario.',
+                        route: AppRoutes.user,
                       ),
+                      _buildAdminCard(
+                        icon: Icons.manage_accounts,
+                        title: 'Gestionar usuarios',
+                        description: 'Buscar y eliminar usuarios.',
+                        route: AppRoutes.userList,
+                      ),
+                    ],
                   ],
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildAdminCard({
+    required IconData icon,
+    required String title,
+    required String description,
+    required String route,
+  }) {
+    return Card(
+      clipBehavior: Clip.hardEdge,
+      color: Colors.white70,
+      child: InkWell(
+        onTap: () {
+          Navigator.pushNamed(context, route);
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 24, color: Colors.blue),
+                  const SizedBox(width: 12),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                description,
+                style: const TextStyle(color: Colors.black87, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

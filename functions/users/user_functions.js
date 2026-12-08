@@ -108,13 +108,19 @@ exports.deleteUser = onCall(async (request) => {
     );
   }
 
-  const uid = request.data.uid;
+  const mail = request.data?.user?.mail.trim();
 
-  if (typeof uid !== "string" || uid.trim() === "") {
+  if (typeof mail !== "string" || mail === "") {
     throw new HttpsError(
       "invalid-argument",
-      "El UID no es válido."
+      "El usuario no es válido."
     );
+  }
+
+  const uid = await userRepository.getUserUidByMail(mail);
+
+  if (!uid) {
+    throw new HttpsError("not-found", "El usuario no existe.");
   }
 
   if (uid === request.auth.uid) {

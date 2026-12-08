@@ -81,7 +81,7 @@ class _HomePageState extends State<HomePage> {
                 child: Text('Menú', style: TextStyle(fontSize: 24)),
               ),
               const Divider(height: 1),
-              if (_isDoctor)
+              if (_isNurse)
                 ListTile(
                   minTileHeight: 64,
                   leading: Icon(
@@ -102,7 +102,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
-      bottomNavigationBar: _isDoctor
+      bottomNavigationBar: _isNurse
           ? BottomNavbar(
               entries: [
                 NavEntry(

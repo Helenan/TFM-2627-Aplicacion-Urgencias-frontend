@@ -381,7 +381,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                 BloodGroupSelect(
                                   selected: _selectedBloodGroup,
-                                  enabled: _canEditClinicalData,
                                   onChanged: (value) {
                                     setState(() {
                                       _selectedBloodGroup =
@@ -396,7 +395,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                   AppTextField(
                                     controller: _otherBloodGroupController,
-                                    readOnly: !_canEditClinicalData,
                                     textInputAction: TextInputAction.done,
                                     decoration: const InputDecoration(
                                       hintText:
@@ -512,7 +510,6 @@ class _RegisterPageState extends State<RegisterPage> {
 
                                 AppTextField(
                                   controller: _symptomsController,
-                                  readOnly: !_canEditClinicalData,
                                   textInputAction: TextInputAction.done,
                                   onFieldSubmitted: (_) => () {},
                                   minLines: 4,

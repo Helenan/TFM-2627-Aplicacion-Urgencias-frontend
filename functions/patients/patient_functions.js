@@ -14,7 +14,7 @@ exports.createPatient = onCall(async (request) => {
 
     const userDoc = await userRepository.getUser(request.auth.uid);
 
-    if (!userDoc.exists || userDoc.data().role !== "doctor") {
+    if (!userDoc.exists || userDoc.data().role !== "nurse") {
       throw new HttpsError(
         "permission-denied",
         "No tienes permisos para crear pacientes."

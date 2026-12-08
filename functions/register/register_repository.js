@@ -74,14 +74,14 @@ async function registerPatient(register, creatorUid) {
 
     const openRegisters = (await getOpenRegisters()).docs;
 
-    const otherDoctor = await pickDoctorForSpecialty(
-        register.specialtyId, openRegisters, creatorUid);
-    const nurse = await pickNurse(openRegisters);
+    const doctor = await pickDoctorForSpecialty(
+        register.specialtyId, openRegisters);
+    const otherNurse = await pickNurse(openRegisters, creatorUid);
 
     await registerRef.create({
       ...register,
-      doctor: otherDoctor?.id ?? creatorUid,
-      nurse: nurse?.id ?? null,
+      doctor: doctor?.id ?? null,
+      nurse: otherNurse?.id ?? creatorUid,
       createdAt: Date.now()
     });
 

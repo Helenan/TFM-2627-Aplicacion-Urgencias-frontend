@@ -17,6 +17,8 @@ const editablePatientFields = {
     "otherMedicalInformation"
   ],
   nurse: [
+    "bloodGroup",
+    "otherBloodGroup",
     "allergyKnowledge",
     "allergies",
     "actualMedication",
@@ -156,19 +158,19 @@ exports.updateRegister = onCall(async (request) => {
       );
     }
 
+    if (typeof register.symptoms !== "string" || register.symptoms.trim() === "") {
+      throw new HttpsError("invalid-argument", "Los síntomas no son válidos.");
+    }
+
     const patientChanges = Object.fromEntries(editablePatientFields[role]
         .filter((field) => register.patient[field] !== undefined)
         .map((field) => [field, register.patient[field]]));
     const changes = {
-      patient: { ...storedRegister.patient, ...patientChanges }
+      patient: { ...storedRegister.patient, ...patientChanges },
+      symptoms: register.symptoms
     };
 
     if (role === "doctor") {
-      if (typeof register.symptoms !== "string" || register.symptoms.trim() === "") {
-        throw new HttpsError("invalid-argument", "Los síntomas no son válidos.");
-      }
-
-      changes.symptoms = register.symptoms;
       changes.treatment = register.treatment ?? null;
       changes.specialtyId = await specialtyRepository.getSpecialtyIdByName(
           register.specialty?.name);
@@ -213,7 +215,7 @@ exports.registerPatient = onCall(async (request) => {
 
     const userDoc = await userRepository.getUser(request.auth.uid);
 
-    if (!userDoc.exists || userDoc.data().role !== "doctor") {
+    if (!userDoc.exists || userDoc.data().role !== "nurse") {
       throw new HttpsError(
         "permission-denied",
         "No tienes permisos para registrar pacientes."

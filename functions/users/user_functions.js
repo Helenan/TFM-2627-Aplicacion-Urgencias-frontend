@@ -108,7 +108,7 @@ exports.deleteUser = onCall(async (request) => {
     );
   }
 
-  const mail = request.data?.user?.mail.trim();
+  const mail = request.data?.user?.mail?.trim();
 
   if (typeof mail !== "string" || mail === "") {
     throw new HttpsError(

@@ -40,6 +40,20 @@ class UserService {
     }
   }
 
+  Future<void> updateUser(User originalUser, User user, String password) async {
+    try {
+      final callable = _functions.httpsCallable('updateUser');
+
+      await callable.call({
+        'originalUser': originalUser.toJson(),
+        'user': user.toJson(),
+        'password': password,
+      });
+    } on FirebaseFunctionsException {
+      rethrow;
+    }
+  }
+
   Future<void> deleteUser(User user) async {
     try {
       final callable = _functions.httpsCallable('deleteUser');

@@ -14,11 +14,16 @@ async function getRegister(uid) {
   return registerDoc;
 }
 
-async function getOpenRegisters() {
-  return await getFirestore()
+async function getOpenRegisters(role, uid) {
+  let query = getFirestore()
       .collection(registerCollection)
-      .where('isOpen', '==', true)
-      .get();
+      .where('isOpen', '==', true);
+
+  if (uid) {
+    query = query.where(role, '==', uid);
+  }
+
+  return await query.get();
 }
 
 async function getOpenRegisterByIdentityDocument(identityDocument) {
@@ -47,16 +52,33 @@ async function pickDoctorForSpecialty(specialtyId, openRegisters, excludedUid) {
 
   const availableDoctors = doctors.docs.filter((doc) =>
       doc.id !== excludedUid &&
-      acceptedSpecialtyIds.has(doc.data().specialityId));
+      acceptedSpecialtyIds.has(doc.data().specialtyId));
 
   return pickLeastBusy(availableDoctors, openRegisters, "doctor");
 }
 
 async function pickNurse(openRegisters, excludedUid) {
   const nurses = await userRepository.getUsersByRole("nurse");
-  const availableNurses = nurses.docs.filter((doc) => doc.id !== excludedUid);
+  const availableNurses = excludedUid
+    ? nurses.docs.filter((doc) => doc.id !== excludedUid)
+    : nurses.docs;
 
   return pickLeastBusy(availableNurses, openRegisters, "nurse");
+}
+
+async function getEditableOpenRegisters(role, uid) {
+  return (await getOpenRegisters(role, uid)).docs.map((doc) => {
+    const data = doc.data();
+
+    return { ref: doc.ref, data: () => data };
+  });
+}
+
+async function pickReplacement(role, register, openRegisters, excludedUid) {
+  return role === "doctor"
+      ? await pickDoctorForSpecialty(
+          register.data().specialtyId, openRegisters, excludedUid)
+      : await pickNurse(openRegisters, excludedUid);
 }
 
 async function updateRegister(registerRef, changes) {
@@ -66,7 +88,7 @@ async function updateRegister(registerRef, changes) {
   });
 }
 
-async function registerPatient(register, creatorUid) {
+async function registerPatient(register) {
   try {
     const registerRef = getFirestore()
         .collection(registerCollection)
@@ -76,12 +98,12 @@ async function registerPatient(register, creatorUid) {
 
     const doctor = await pickDoctorForSpecialty(
         register.specialtyId, openRegisters);
-    const otherNurse = await pickNurse(openRegisters, creatorUid);
+    const nurse = await pickNurse(openRegisters, null);
 
     await registerRef.create({
       ...register,
       doctor: doctor?.id ?? null,
-      nurse: otherNurse?.id ?? creatorUid,
+      nurse: nurse?.id,
       createdAt: Date.now()
     });
 
@@ -101,6 +123,8 @@ module.exports = {
   getOpenRegisterByIdentityDocument,
   pickDoctorForSpecialty,
   pickNurse,
+  pickReplacement,
+  getEditableOpenRegisters,
   updateRegister,
   registerPatient
 };

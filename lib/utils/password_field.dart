@@ -8,6 +8,7 @@ class PasswordField extends StatefulWidget {
   final String hintText;
   final String obscureTooltip;
   final String revealTooltip;
+  final bool optional;
 
   const PasswordField({
     super.key,
@@ -18,6 +19,7 @@ class PasswordField extends StatefulWidget {
     this.hintText = 'Contraseña',
     this.obscureTooltip = 'Ocultar contraseña',
     this.revealTooltip = 'Mostrar contraseña',
+    this.optional = false,
   });
 
   @override
@@ -65,7 +67,7 @@ class _PasswordFieldState extends State<PasswordField> {
           ),
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return widget.hintText;
+              return widget.optional ? null : widget.hintText;
             }
 
             if (value.length < 6) {

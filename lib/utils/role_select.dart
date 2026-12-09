@@ -9,11 +9,13 @@ class RoleSelect extends StatefulWidget {
   final String label;
   final String errorText;
   final String hintText;
+  final bool enabled;
 
   const RoleSelect({
     super.key,
     required this.selectedRole,
     required this.onChanged,
+    this.enabled = true,
     this.label = 'Rol del usuario',
     this.errorText = 'Introduce un rol',
     this.hintText = 'Rol del usuario',
@@ -41,7 +43,7 @@ class _RoleSelectState extends State<RoleSelect> {
           items: UserRole.values.map((role) {
             return DropdownMenuItem(value: role, child: Text(role.displayName));
           }).toList(),
-          onChanged: widget.onChanged,
+          onChanged: widget.enabled ? widget.onChanged : null,
         ),
       ],
     );

@@ -87,6 +87,38 @@ async function createUser(email, password, user) {
   }
 }
 
+async function updateUser(uid, credentials, user) {
+  const previousEmail = credentials.email
+      ? (await getAuth().getUser(uid)).email
+      : null;
+
+  if (Object.keys(credentials).length > 0) {
+    await getAuth().updateUser(uid, credentials);
+  }
+
+  try {
+    await getFirestore()
+        .collection(userCollection)
+        .doc(uid)
+        .update({
+          ...user,
+          updatedAt: Date.now(),
+        });
+  } catch (error) {
+    console.error("User update failed:", error);
+
+    if (previousEmail) {
+      try {
+        await getAuth().updateUser(uid, { email: previousEmail });
+      } catch (rollbackError) {
+        console.error("Failed to rollback:", rollbackError);
+      }
+    }
+
+    throw new HttpsError("internal", "Ha ocurrido un error al modificar el usuario.");
+  }
+}
+
 async function deleteUser(uid) {
   await getAuth().deleteUser(uid);
 
@@ -104,5 +136,6 @@ module.exports = {
   getUsersMatching,
   getUserUidByMail,
   createUser,
+  updateUser,
   deleteUser
 };

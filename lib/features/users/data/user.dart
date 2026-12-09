@@ -23,7 +23,7 @@ abstract class User with _$User {
     required String lastName,
     @Default(UserRole.doctor) UserRole role,
     @JsonKey(toJson: _doctorSpecialtyToJson, fromJson: Specialty.fromJson)
-    required Specialty speciality,
+    required Specialty specialty,
   }) = Doctor;
 
   const factory User.nurse({
@@ -38,7 +38,7 @@ abstract class User with _$User {
     required String mail,
     required String firstName,
     required String lastName,
-    Specialty? speciality,
+    Specialty? specialty,
     List<String>? permissions,
   }) {
     switch (role) {
@@ -50,7 +50,7 @@ abstract class User with _$User {
           mail: mail,
           firstName: firstName,
           lastName: lastName,
-          speciality: speciality ?? (throw ArgumentError.notNull('speciality')),
+          specialty: specialty ?? (throw ArgumentError.notNull('specialty')),
         );
 
       case UserRole.nurse:

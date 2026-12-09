@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../services/user_service.dart';
 import '../../utils/error_banner.dart';
 import '../../utils/sucess_banner.dart';
+import '../auth/user_page.dart';
 import 'data/enums/user_role.dart';
 import 'data/user.dart';
 
@@ -78,6 +79,17 @@ class _UserListPageState extends State<UserListPage> {
       _searchText = text;
       _loadUsers();
     });
+  }
+
+  Future<void> _editUser(User user) async {
+    final updated = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => UserPage(user: user)),
+    );
+
+    if (updated == true && mounted) {
+      _loadUsers();
+    }
   }
 
   Future<void> _deleteUser(User user) async {
@@ -217,15 +229,17 @@ class _UserListPageState extends State<UserListPage> {
         user.mail.toLowerCase() ==
         FirebaseAuth.instance.currentUser?.email?.toLowerCase();
     final role = switch (user) {
-      Doctor(:final speciality) =>
-        '${user.role.displayName} · ${speciality.name}',
+      Doctor(:final specialty) =>
+        '${user.role.displayName} · ${specialty.name}',
       _ => user.role.displayName,
     };
 
     return Card(
       color: Colors.white70,
       margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.hardEdge,
       child: ListTile(
+        onTap: () => _editUser(user),
         title: Text(
           '${user.firstName} ${user.lastName}',
           style: const TextStyle(fontWeight: FontWeight.bold),

@@ -14,11 +14,16 @@ async function getRegister(uid) {
   return registerDoc;
 }
 
-async function getOpenRegisters() {
-  return await getFirestore()
+async function getOpenRegisters(role, uid) {
+  let query = getFirestore()
       .collection(registerCollection)
-      .where('isOpen', '==', true)
-      .get();
+      .where('isOpen', '==', true);
+
+  if (uid) {
+    query = query.where(role, '==', uid);
+  }
+
+  return await query.get();
 }
 
 async function getOpenRegisterByIdentityDocument(identityDocument) {
@@ -47,7 +52,7 @@ async function pickDoctorForSpecialty(specialtyId, openRegisters, excludedUid) {
 
   const availableDoctors = doctors.docs.filter((doc) =>
       doc.id !== excludedUid &&
-      acceptedSpecialtyIds.has(doc.data().specialityId));
+      acceptedSpecialtyIds.has(doc.data().specialtyId));
 
   return pickLeastBusy(availableDoctors, openRegisters, "doctor");
 }
@@ -57,6 +62,21 @@ async function pickNurse(openRegisters, excludedUid) {
   const availableNurses = nurses.docs.filter((doc) => doc.id !== excludedUid);
 
   return pickLeastBusy(availableNurses, openRegisters, "nurse");
+}
+
+async function getEditableOpenRegisters(role, uid) {
+  return (await getOpenRegisters(role, uid)).docs.map((doc) => {
+    const data = doc.data();
+
+    return { ref: doc.ref, data: () => data };
+  });
+}
+
+async function pickReplacement(role, register, openRegisters, excludedUid) {
+  return role === "doctor"
+      ? await pickDoctorForSpecialty(
+          register.data().specialtyId, openRegisters, excludedUid)
+      : await pickNurse(openRegisters, excludedUid);
 }
 
 async function updateRegister(registerRef, changes) {
@@ -101,6 +121,8 @@ module.exports = {
   getOpenRegisterByIdentityDocument,
   pickDoctorForSpecialty,
   pickNurse,
+  pickReplacement,
+  getEditableOpenRegisters,
   updateRegister,
   registerPatient
 };

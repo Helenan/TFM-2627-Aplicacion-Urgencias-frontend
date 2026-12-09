@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart' show FirebaseAuth;
 import 'package:flutter/material.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/email_field.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/password_field.dart';
@@ -17,7 +18,9 @@ import '../users/data/enums/user_role.dart';
 import '../users/data/user.dart';
 
 class UserPage extends StatefulWidget {
-  const UserPage({super.key});
+  final User? user;
+
+  const UserPage({super.key, this.user});
 
   @override
   State<UserPage> createState() => _UserPageState();
@@ -38,6 +41,32 @@ class _UserPageState extends State<UserPage> {
   Specialty? _selectedSpecialty;
 
   bool _isSubmitting = false;
+
+  bool get _isEditing => widget.user != null;
+
+  bool get _isCurrentUser =>
+      _isEditing &&
+      widget.user!.mail.toLowerCase() ==
+          FirebaseAuth.instance.currentUser?.email?.toLowerCase();
+
+  @override
+  void initState() {
+    super.initState();
+
+    final user = widget.user;
+
+    if (user == null) return;
+
+    _nameController.text = user.firstName;
+    _surnameController.text = user.lastName;
+    _emailController.text = user.mail;
+    _selectedUserRole = user.role;
+
+    if (user is Doctor) {
+      _selectedSpecialty = user.specialty;
+      _specialtyController.text = user.specialty.name;
+    }
+  }
 
   void _submit() async {
     if (_isSubmitting || !_formKey.currentState!.validate()) {
@@ -66,17 +95,28 @@ class _UserPageState extends State<UserPage> {
       mail: email,
       firstName: _nameController.text.trim(),
       lastName: _surnameController.text.trim(),
-      speciality: _selectedSpecialty,
+      specialty: _selectedSpecialty,
     );
 
+    final originalUser = widget.user;
+
     try {
-      await UserService().createUser(email, password, newUser);
+      if (originalUser == null) {
+        await UserService().createUser(email, password, newUser);
+      } else {
+        await UserService().updateUser(originalUser, newUser, password);
+      }
 
       if (!mounted) {
         return;
       }
-      Navigator.pop(context);
-      showSuccessBanner(context, 'Usuario creado correctamente.');
+      Navigator.pop(context, true);
+      showSuccessBanner(
+        context,
+        _isEditing
+            ? 'Usuario actualizado correctamente.'
+            : 'Usuario creado correctamente.',
+      );
     } catch (e) {
       if (!mounted) return;
 
@@ -92,7 +132,7 @@ class _UserPageState extends State<UserPage> {
 
       showErrorBanner(
         context,
-        'Ha ocurrido un error al registrar al usuario. Pruebe otra vez en unos minutos y si el problema persiste contacte con el administrador.',
+        'Ha ocurrido un error al ${_isEditing ? 'modificar' : 'registrar'} al usuario.',
       );
     }
   }
@@ -103,7 +143,7 @@ class _UserPageState extends State<UserPage> {
       canPop: !_isSubmitting,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Añadir un usuario'),
+          title: Text(_isEditing ? 'Modificar usuario' : 'Añadir un usuario'),
           centerTitle: true,
         ),
         body: Stack(
@@ -171,6 +211,7 @@ class _UserPageState extends State<UserPage> {
 
                                 RoleSelect(
                                   selectedRole: _selectedUserRole,
+                                  enabled: !_isCurrentUser,
                                   onChanged: (role) {
                                     if (role == null) {
                                       throw ArgumentError.notNull('role');
@@ -230,6 +271,10 @@ class _UserPageState extends State<UserPage> {
                                 PasswordField(
                                   passwordController: _passwordController,
                                   submit: () {},
+                                  label: _isEditing
+                                      ? 'Nueva contraseña (opcional)'
+                                      : 'Contraseña',
+                                  optional: _isEditing,
                                 ),
 
                                 const SizedBox(height: 22),
@@ -239,6 +284,7 @@ class _UserPageState extends State<UserPage> {
                                       _passwordConfirmationController,
                                   submit: () {},
                                   label: 'Confirma la contraseña',
+                                  optional: _isEditing,
                                 ),
 
                                 if (_error) ...[
@@ -252,7 +298,11 @@ class _UserPageState extends State<UserPage> {
                                   height: 52,
                                   child: ElevatedButton(
                                     onPressed: _isSubmitting ? null : _submit,
-                                    child: const Text('Crear usuario'),
+                                    child: Text(
+                                      _isEditing
+                                          ? 'Guardar cambios'
+                                          : 'Crear usuario',
+                                    ),
                                   ),
                                 ),
 

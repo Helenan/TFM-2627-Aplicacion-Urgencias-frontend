@@ -27,42 +27,52 @@ const editablePatientFields = {
   ]
 };
 
-exports.reassignOpenRegisters = async (uid, role) => {
-    if (role !== "doctor" && role !== "nurse") {
-      return;
+async function reassignRegisters(uid, role, needsReassignment) {
+  if (role !== "doctor" && role !== "nurse") {
+    return;
+  }
+
+  const openRegisters = await registerRepository.getEditableOpenRegisters();
+  const userRegisters =
+      await registerRepository.getEditableOpenRegisters(role, uid);
+  const reassignments = [];
+
+  for (const register of userRegisters) {
+    if (!(await needsReassignment(register))) {
+      continue;
     }
 
-    const openRegisters = (await registerRepository.getOpenRegisters()).docs
-        .map((doc) => {
-          const data = doc.data();
+    const newUser = await registerRepository.pickReplacement(
+        role, register, openRegisters, uid);
 
-          return { ref: doc.ref, data: () => data };
-        });
-    const userRegisters = openRegisters
-        .filter((register) => register.data()[role] === uid);
-    const reassignments = [];
-
-    for (const register of userRegisters) {
-      const newUser = role === "doctor"
-          ? await registerRepository.pickDoctorForSpecialty(
-              register.data().specialtyId, openRegisters, uid)
-          : await registerRepository.pickNurse(openRegisters, uid);
-
-      if (!newUser) {
-        throw new HttpsError(
-          "failed-precondition",
-          "No hay ningún usuario que pueda hacerse cargo de sus registros abiertos."
-        );
-      }
-
-      register.data()[role] = newUser.id;
-      reassignments.push({ ref: register.ref, changes: { [role]: newUser.id } });
+    if (!newUser) {
+      throw new HttpsError(
+        "failed-precondition",
+        "No hay ningún usuario que pueda hacerse cargo de sus registros abiertos."
+      );
     }
 
-    for (const { ref, changes } of reassignments) {
-      await registerRepository.updateRegister(ref, changes);
-    }
-};
+    openRegisters.find((open) => open.ref.id === register.ref.id)
+        .data()[role] = newUser.id;
+    reassignments.push({ ref: register.ref, changes: { [role]: newUser.id } });
+  }
+
+  for (const { ref, changes } of reassignments) {
+    await registerRepository.updateRegister(ref, changes);
+  }
+}
+
+exports.reassignAllOpenRegisters = (uid, role) =>
+    reassignRegisters(uid, role, async () => true);
+
+exports.reassignRegistersOutsideSpecialty = (uid, newSpecialtyId) =>
+    reassignRegisters(uid, "doctor", async (register) => {
+      const acceptedSpecialtyIds =
+          await specialtyRepository.getSpecialtyAndSubspecialtyIds(
+              register.data().specialtyId);
+
+      return !acceptedSpecialtyIds.has(newSpecialtyId);
+    });
 
 exports.getAssignedRegisters = onCall(async (request) => {
     console.log("Called 'getAssignedRegisters'")
@@ -180,7 +190,7 @@ exports.updateRegister = onCall(async (request) => {
             await specialtyRepository.getSpecialtyAndSubspecialtyIds(
                 changes.specialtyId);
 
-        if (!acceptedSpecialtyIds.has(userDoc.data().specialityId)) {
+        if (!acceptedSpecialtyIds.has(userDoc.data().specialtyId)) {
           const newDoctor = await registerRepository.pickDoctorForSpecialty(
               changes.specialtyId,
               (await registerRepository.getOpenRegisters()).docs);

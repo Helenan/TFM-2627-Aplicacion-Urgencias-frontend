@@ -59,7 +59,9 @@ async function pickDoctorForSpecialty(specialtyId, openRegisters, excludedUid) {
 
 async function pickNurse(openRegisters, excludedUid) {
   const nurses = await userRepository.getUsersByRole("nurse");
-  const availableNurses = nurses.docs.filter((doc) => doc.id !== excludedUid);
+  const availableNurses = excludedUid
+    ? nurses.docs.filter((doc) => doc.id !== excludedUid)
+    : nurses.docs;
 
   return pickLeastBusy(availableNurses, openRegisters, "nurse");
 }
@@ -86,7 +88,7 @@ async function updateRegister(registerRef, changes) {
   });
 }
 
-async function registerPatient(register, creatorUid) {
+async function registerPatient(register) {
   try {
     const registerRef = getFirestore()
         .collection(registerCollection)
@@ -96,12 +98,12 @@ async function registerPatient(register, creatorUid) {
 
     const doctor = await pickDoctorForSpecialty(
         register.specialtyId, openRegisters);
-    const otherNurse = await pickNurse(openRegisters, creatorUid);
+    const nurse = await pickNurse(openRegisters, null);
 
     await registerRef.create({
       ...register,
       doctor: doctor?.id ?? null,
-      nurse: otherNurse?.id ?? creatorUid,
+      nurse: nurse?.id,
       createdAt: Date.now()
     });
 

@@ -122,11 +122,18 @@ class _UserPageState extends State<UserPage> {
 
       setState(() => _isSubmitting = false);
 
-      if (e is FirebaseFunctionsException && e.code == "already-exists") {
-        setState(() {
-          _error = true;
-          _errorMessage = 'Ya existe un usuario registrado con ese correo.\n Pruebe otro correo.';
-        });
+      if (e is FirebaseFunctionsException) {
+        if (e.code == "already-exists") {
+          setState(() {
+            _error = true;
+            _errorMessage = 'Ya existe un usuario registrado con ese correo.\n Pruebe otro correo.';
+          });
+        } else if (e.code == "failed-precondition") {
+          setState(() {
+            _error = true;
+            _errorMessage = 'No se puede realizar esta acción. No se cumplen las condiciones para realizarla.';
+          });
+        }
         return;
       }
 

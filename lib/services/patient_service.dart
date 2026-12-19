@@ -1,4 +1,5 @@
 import 'package:cloud_functions/cloud_functions.dart';
+
 import '../features/register/data/patient.dart';
 
 class PatientService {
@@ -42,15 +43,25 @@ class PatientService {
     }
   }
 
-  Future<List<Patient>> queryPatient(String identityDocument) async {
+  Future<({List<Patient> items, bool hasMore})> queryPatient(
+    String identityDocument,
+  ) async {
     try {
       final callable = _functions.httpsCallable('queryPatient');
 
-      final result = await callable.call({'identityDocument': identityDocument});
+      final result = await callable.call({
+        'identityDocument': identityDocument,
+      });
+      final data = Map<String, dynamic>.from(result.data as Map);
 
-      return (result.data as List)
-          .map((patient) => Patient.fromJson(Map<String, dynamic>.from(patient)))
-          .toList();
+      return (
+        items: (data['patients'] as List)
+            .map(
+              (patient) => Patient.fromJson(Map<String, dynamic>.from(patient)),
+            )
+            .toList(),
+        hasMore: data['hasMore'] as bool,
+      );
     } on FirebaseFunctionsException catch (e) {
       print('Código: ${e.code}');
       print('Mensaje: ${e.message}');

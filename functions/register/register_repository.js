@@ -96,14 +96,23 @@ async function registerPatient(register) {
 
     const openRegisters = (await getOpenRegisters()).docs;
 
-    const doctor = await pickDoctorForSpecialty(
-        register.specialtyId, openRegisters);
-    const nurse = await pickNurse(openRegisters, null);
+    const doctor = register.doctor ??
+        (await pickDoctorForSpecialty(register.specialtyId, openRegisters))?.id;
+    const nurse = register.nurse ??
+        (await pickNurse(openRegisters, null))?.id;
+
+    if (!doctor) {
+      throw new HttpsError(
+        "failed-precondition",
+        "No hay ningún doctor disponible para esta especialidad.",
+        "no-doctor"
+      );
+    }
 
     await registerRef.create({
       ...register,
-      doctor: doctor?.id ?? null,
-      nurse: nurse?.id,
+      doctor: doctor,
+      nurse: nurse ?? null,
       createdAt: Date.now()
     });
 
@@ -111,6 +120,8 @@ async function registerPatient(register) {
       uid: registerRef.id
     };
   } catch (error) {
+    if (error instanceof HttpsError) throw error;
+
     console.error("Patient register failed:", error);
 
     throw new HttpsError("internal", "Ha ocurrido un error al registrar al paciente.");
@@ -122,7 +133,6 @@ module.exports = {
   getOpenRegisters,
   getOpenRegisterByIdentityDocument,
   pickDoctorForSpecialty,
-  pickNurse,
   pickReplacement,
   getEditableOpenRegisters,
   updateRegister,

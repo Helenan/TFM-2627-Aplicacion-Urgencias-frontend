@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import '../../app/theme/colors.dart';
 import '../../services/register_service.dart';
 import '../../utils/error_banner.dart';
+import '../../utils/sucess_banner.dart';
+import '../users/data/enums/user_role.dart';
 import '../users/data/user.dart';
 import 'data/enums/allergy_knowledge.dart';
 import 'data/enums/biological_sex.dart';
@@ -11,6 +13,7 @@ import 'data/enums/blood_group.dart';
 import 'data/patient.dart';
 import 'data/patient_register.dart';
 import 'register_page.dart';
+import 'staff_picker.dart';
 
 class RegisterViewPage extends StatefulWidget {
   final PatientRegister register;
@@ -42,6 +45,61 @@ class _RegisterViewPageState extends State<RegisterViewPage> {
     if (saved != true || !mounted) return;
 
     await _reload();
+  }
+
+  Future<void> _assign(UserRole role, User? current) async {
+    final user = await showStaffPicker(
+      context,
+      role: role,
+      specialty: _register.specialty,
+      assigned: current,
+    );
+
+    if (user == null || !mounted) return;
+
+    final replacesOwnRole =
+        role == (widget.isDoctor ? UserRole.doctor : UserRole.nurse);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Asignar personal'),
+        content: Text(
+          '¿Asignar a ${_fullName(user)} a este registro?'
+          '${replacesOwnRole ? ' Dejarás de verlo.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Asignar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isReloading = true);
+
+    try {
+      await RegisterService().assignStaff(_register, user);
+
+      if (!mounted) return;
+
+      showSuccessBanner(context, 'Personal asignado correctamente.');
+      await _reload();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _isReloading = false);
+      showErrorBanner(
+        context,
+        'Ha ocurrido un error al asignar el personal. Pruebe otra vez en unos minutos y si el problema persiste contacte con el administrador.',
+      );
+    }
   }
 
   Future<void> _reload() async {
@@ -99,10 +157,17 @@ class _RegisterViewPageState extends State<RegisterViewPage> {
                         children: [
                           _buildPatient(),
                           ..._buildSection('Equipo asignado', [
-                            _buildField('Doctor', _fullName(_register.doctor)),
-                            _buildField(
+                            _buildStaff(
+                              'Doctor',
+                              UserRole.doctor,
+                              _register.doctor,
+                              canChange: widget.isDoctor,
+                            ),
+                            _buildStaff(
                               'Enfermero',
-                              _fullName(_register.nurse),
+                              UserRole.nurse,
+                              _register.nurse,
+                              canChange: true,
                             ),
                           ]),
                           ..._buildSection('Síntomas', [
@@ -223,6 +288,25 @@ class _RegisterViewPageState extends State<RegisterViewPage> {
       const SizedBox(height: 8),
       ...children,
     ];
+  }
+
+  Widget _buildStaff(
+    String label,
+    UserRole role,
+    User? user, {
+    required bool canChange,
+  }) {
+    return Row(
+      children: [
+        Expanded(child: _buildField(label, _fullName(user))),
+        if (canChange)
+          IconButton(
+            icon: const Icon(Icons.swap_horiz),
+            tooltip: 'Cambiar ${label.toLowerCase()}',
+            onPressed: () => _assign(role, user),
+          ),
+      ],
+    );
   }
 
   Widget _buildField(String label, String value, {IconData? icon}) {

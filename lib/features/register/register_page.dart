@@ -6,6 +6,7 @@ import 'package:tfm_2627_aplicacion_urgencias_frontend/features/register/data/en
 import 'package:tfm_2627_aplicacion_urgencias_frontend/features/register/data/enums/biological_sex.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/services/patient_service.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/services/specialty_service.dart';
+import 'package:tfm_2627_aplicacion_urgencias_frontend/services/user_service.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/allergy_knowledge_select.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/biological_sex_select.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/blood_group_select.dart';
@@ -13,14 +14,16 @@ import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/date_field.dart';
 import 'package:tfm_2627_aplicacion_urgencias_frontend/utils/querying_text_field.dart';
 
 import '../../services/register_service.dart';
+import '../../utils/app_text_field.dart';
 import '../../utils/error_banner.dart';
 import '../../utils/sucess_banner.dart';
+import '../users/data/enums/user_role.dart';
 import '../users/data/user.dart';
 import 'data/enums/blood_group.dart';
 import 'data/patient.dart';
 import 'data/patient_register.dart';
 import 'data/specialty.dart';
-import '../../utils/app_text_field.dart';
+import 'staff_picker.dart';
 
 class RegisterPage extends StatefulWidget {
   final PatientRegister? register;
@@ -46,6 +49,8 @@ class _RegisterPageState extends State<RegisterPage> {
   final _otherConditionsController = TextEditingController();
   final _specialtyController = TextEditingController();
   final _treatmentController = TextEditingController();
+  final _doctorController = TextEditingController();
+  final _nurseController = TextEditingController();
 
   bool get _isEditing => widget.register != null;
 
@@ -57,8 +62,11 @@ class _RegisterPageState extends State<RegisterPage> {
 
   late Patient? patient;
   Specialty? _selectedSpecialty;
+  User? _selectedDoctor;
+  User? _selectedNurse;
 
   bool _isSubmitting = false;
+  bool _doctorRequired = false;
 
   @override
   void initState() {
@@ -180,6 +188,8 @@ class _RegisterPageState extends State<RegisterPage> {
             patient: formPatient,
             symptoms: _symptomsController.text.trim(),
             specialty: _selectedSpecialty!,
+            doctor: _selectedDoctor,
+            nurse: _selectedNurse,
           ),
         );
       } else {
@@ -208,6 +218,12 @@ class _RegisterPageState extends State<RegisterPage> {
 
       setState(() => _isSubmitting = false);
 
+      if (e is FirebaseFunctionsException && e.details == 'no-doctor') {
+        setState(() => _doctorRequired = true);
+        _formKey.currentState!.validate();
+        return;
+      }
+
       showErrorBanner(
         context,
         e is FirebaseFunctionsException && e.code == 'already-exists'
@@ -228,6 +244,64 @@ class _RegisterPageState extends State<RegisterPage> {
         readOnly: true,
       ),
       const SizedBox(height: 22),
+    ];
+  }
+
+  void _setSpecialty(Specialty? specialty) {
+    setState(() {
+      _selectedSpecialty = specialty;
+      _doctorRequired = false;
+    });
+
+    for (final controller in [_doctorController, _nurseController]) {
+      controller.selection = const TextSelection.collapsed(offset: -1);
+    }
+  }
+
+  List<Widget> _buildStaffSelector(
+    String label,
+    UserRole role,
+    TextEditingController controller,
+    User? selected,
+    void Function(User? user) onChanged,
+  ) {
+    return [
+      const SizedBox(height: 22),
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 10),
+      QueryingTextField<StaffMember>(
+        key: ValueKey((role, _selectedSpecialty?.name)),
+        controller: controller,
+        queryMethod: (text) async {
+          final result = await UserService().searchStaff(
+            role,
+            text,
+            specialty: _selectedSpecialty,
+          );
+
+          return (items: result.staff, hasMore: result.hasMore);
+        },
+        displayItem: (member) =>
+            '${member.user.firstName} ${member.user.lastName}',
+        subtitle: staffDetails,
+        separatorBefore: staffDivider,
+        minQueryLength: 0,
+        optionsMaxHeight: 300,
+        hintText: 'Asignación automática',
+        onSelected: (member) => setState(() => onChanged(member.user)),
+        onChanged: (value) => setState(() => onChanged(null)),
+        validator: (value) {
+          if (value != null && value.trim().isNotEmpty && selected == null) {
+            return 'Seleccione una persona de la lista';
+          }
+
+          if (role == UserRole.doctor && _doctorRequired && selected == null) {
+            return 'Sin doctor especialista disponible, seleccione uno';
+          }
+
+          return null;
+        },
+      ),
     ];
   }
 
@@ -560,14 +634,11 @@ class _RegisterPageState extends State<RegisterPage> {
                                     displayItem: (specialty) => specialty.name,
                                     childrenOf: (specialty) =>
                                         specialty.subspecialties,
+                                    minQueryLength: 0,
                                     optionsMaxHeight: 300,
                                     hintText: 'Busca una especialidad',
-                                    onSelected: (specialty) {
-                                      _selectedSpecialty = specialty;
-                                    },
-                                    onChanged: (value) {
-                                      _selectedSpecialty = null;
-                                    },
+                                    onSelected: _setSpecialty,
+                                    onChanged: (value) => _setSpecialty(null),
                                     validator: (value) {
                                       if (_selectedSpecialty == null) {
                                         return 'Seleccione una especialidad de la lista';
@@ -581,6 +652,23 @@ class _RegisterPageState extends State<RegisterPage> {
                                     controller: _specialtyController,
                                     readOnly: true,
                                   ),
+
+                                if (!_isEditing) ...[
+                                  ..._buildStaffSelector(
+                                    'Doctor (opcional)',
+                                    UserRole.doctor,
+                                    _doctorController,
+                                    _selectedDoctor,
+                                    (user) => _selectedDoctor = user,
+                                  ),
+                                  ..._buildStaffSelector(
+                                    'Enfermero/a (opcional)',
+                                    UserRole.nurse,
+                                    _nurseController,
+                                    _selectedNurse,
+                                    (user) => _selectedNurse = user,
+                                  ),
+                                ],
 
                                 const SizedBox(height: 16),
 

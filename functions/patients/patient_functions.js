@@ -1,6 +1,7 @@
 const userRepository = require('../users/user_repository');
 const patientRepository = require('../patients/patient_repository');
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { maxSearchResults } = require('../utils/search_utils');
 
 exports.createPatient = onCall(async (request) => {
     console.log("Called 'createPatient'")
@@ -79,10 +80,16 @@ exports.queryPatient = onCall(async (request) => {
     const {identityDocument} = request.data ?? {};
 
     if (!identityDocument) {
-      return [];
+      return {patients: [], hasMore: false};
     }
 
-    const query = await patientRepository.getPatientsStartingWith(identityDocument);
+    const query = await patientRepository.getPatientsStartingWith(
+        identityDocument, maxSearchResults + 1);
 
-    return query.docs.map((doc) => ({uid: doc.id, ...doc.data()}));
+    return {
+      patients: query.docs
+          .slice(0, maxSearchResults)
+          .map((doc) => ({uid: doc.id, ...doc.data()})),
+      hasMore: query.size > maxSearchResults
+    };
 });

@@ -7,15 +7,21 @@ import '../features/register/data/specialty.dart';
 class SpecialtyService {
   final FirebaseFunctions _functions = FirebaseFunctions.instance;
 
-  Future<List<Specialty>> querySpecialty(String name) async {
+  Future<({List<Specialty> items, bool hasMore})> querySpecialty(
+    String name,
+  ) async {
     try {
       final callable = _functions.httpsCallable('querySpecialty');
 
       final result = await callable.call({'name': name});
-      
-      return (jsonDecode(jsonEncode(result.data)) as List)
-          .map((specialty) => Specialty.fromJson(specialty))
-          .toList();
+      final data = jsonDecode(jsonEncode(result.data)) as Map<String, dynamic>;
+
+      return (
+        items: (data['specialties'] as List<dynamic>)
+            .map((specialty) => Specialty.fromJson(specialty))
+            .toList(),
+        hasMore: data['hasMore'] as bool,
+      );
     } on FirebaseFunctionsException catch (e) {
       print('Código: ${e.code}');
       print('Mensaje: ${e.message}');

@@ -2,7 +2,11 @@ import 'dart:convert';
 
 import 'package:cloud_functions/cloud_functions.dart';
 
+import '../features/register/data/specialty.dart';
+import '../features/users/data/enums/user_role.dart';
 import '../features/users/data/user.dart';
+
+typedef StaffMember = ({User user, int openRegisters, bool hasNeededSpecialty});
 
 class UserService {
   final FirebaseFunctions _functions = FirebaseFunctions.instance;
@@ -33,6 +37,39 @@ class UserService {
         users: (data['users'] as List<dynamic>)
             .map((user) => User.fromJson(user as Map<String, dynamic>))
             .toList(),
+        hasMore: data['hasMore'] as bool,
+      );
+    } on FirebaseFunctionsException {
+      rethrow;
+    }
+  }
+
+  Future<({List<StaffMember> staff, bool hasMore})> searchStaff(
+    UserRole role,
+    String text, {
+    Specialty? specialty,
+  }) async {
+    try {
+      final callable = _functions.httpsCallable('searchStaff');
+
+      final result = await callable.call({
+        'role': role.name,
+        'text': text,
+        'specialty': specialty?.toJson(),
+      });
+
+      final data = jsonDecode(jsonEncode(result.data)) as Map<String, dynamic>;
+
+      return (
+        staff: (data['staff'] as List<dynamic>).map((item) {
+          final member = item as Map<String, dynamic>;
+
+          return (
+            user: User.fromJson(member['user'] as Map<String, dynamic>),
+            openRegisters: member['openRegisters'] as int,
+            hasNeededSpecialty: member['hasNeededSpecialty'] as bool,
+          );
+        }).toList(),
         hasMore: data['hasMore'] as bool,
       );
     } on FirebaseFunctionsException {

@@ -12,11 +12,12 @@ async function getPatient(identityDocument) {
   return patientDoc;
 }
 
-async function getPatientsStartingWith(identityDocument) {
+async function getPatientsStartingWith(identityDocument, limit) {
   const patients = await getFirestore()
       .collection(patientCollection)
       .where('identityDocument', '>=', identityDocument)
       .where('identityDocument', '<=', identityDocument + '\uf8ff')
+      .limit(limit)
       .get();
 
   return patients;

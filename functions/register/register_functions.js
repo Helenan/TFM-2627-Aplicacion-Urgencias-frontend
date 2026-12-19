@@ -62,6 +62,36 @@ async function reassignRegisters(uid, role, needsReassignment) {
   }
 }
 
+async function getAssignedOpenRegister(identityDocument, role, uid) {
+  if (!identityDocument) {
+    throw new HttpsError("failed-precondition", "Falta introducir el documento de identidad.");
+  }
+
+  const openRegisters =
+      await registerRepository.getOpenRegisterByIdentityDocument(
+          identityDocument);
+
+  if (openRegisters.size !== 1) {
+    console.error(`Found ${openRegisters.size} open registers for a patient`);
+
+    throw new HttpsError(
+      "failed-precondition",
+      "No se ha podido identificar el registro."
+    );
+  }
+
+  const registerDoc = openRegisters.docs[0];
+
+  if (registerDoc.data()[role] !== uid) {
+    throw new HttpsError(
+      "permission-denied",
+      "No estás asignado a este registro."
+    );
+  }
+
+  return registerDoc;
+}
+
 exports.reassignAllOpenRegisters = (uid, role) =>
     reassignRegisters(uid, role, async () => true);
 
@@ -139,34 +169,9 @@ exports.updateRegister = onCall(async (request) => {
     }
 
     const {register} = request.data ?? {};
-    const identityDocument = register?.patient?.identityDocument;
-
-    if (!identityDocument) {
-        throw new HttpsError("failed-precondition", "Falta introducir el documento de identidad.");
-    }
-
-    const openRegisters =
-        await registerRepository.getOpenRegisterByIdentityDocument(
-            identityDocument);
-
-    if (openRegisters.size !== 1) {
-      console.error(`Found ${openRegisters.size} open registers for a patient`);
-
-      throw new HttpsError(
-        "failed-precondition",
-        "No se ha podido identificar el registro."
-      );
-    }
-
-    const registerDoc = openRegisters.docs[0];
+    const registerDoc = await getAssignedOpenRegister(
+        register?.patient?.identityDocument, role, request.auth.uid);
     const storedRegister = registerDoc.data();
-
-    if (storedRegister[role] !== request.auth.uid) {
-      throw new HttpsError(
-        "permission-denied",
-        "No estás asignado a este registro."
-      );
-    }
 
     if (typeof register.symptoms !== "string" || register.symptoms.trim() === "") {
       throw new HttpsError("invalid-argument", "Los síntomas no son válidos.");
@@ -213,6 +218,42 @@ exports.updateRegister = onCall(async (request) => {
     return { success: true };
 });
 
+exports.assignStaff = onCall(async (request) => {
+    console.log("Called 'assignStaff'")
+
+    if (!request.auth) {
+      throw new HttpsError(
+        "unauthenticated",
+        "Debes iniciar sesión."
+      );
+    }
+
+    const userDoc = await userRepository.getUser(request.auth.uid);
+    const role = userDoc.data()?.role;
+    const {register, user} = request.data ?? {};
+    const staffRole = user?.role;
+
+    if (staffRole !== "doctor" && staffRole !== "nurse") {
+      throw new HttpsError("invalid-argument", "El usuario no es válido.");
+    }
+
+    if (role !== "doctor" && !(role === "nurse" && staffRole === "nurse")) {
+      throw new HttpsError(
+        "permission-denied",
+        "No tienes permisos para asignar personal."
+      );
+    }
+
+    const registerDoc = await getAssignedOpenRegister(
+        register?.patient?.identityDocument, role, request.auth.uid);
+
+    await registerRepository.updateRegister(registerDoc.ref, {
+      [staffRole]: await userFunctions.getStaffUid(user, staffRole)
+    });
+
+    return { success: true };
+});
+
 exports.registerPatient = onCall(async (request) => {
     console.log("Called 'registerPatient'")
 
@@ -250,6 +291,12 @@ exports.registerPatient = onCall(async (request) => {
     register.specialtyId =
         await specialtyRepository.getSpecialtyIdByName(register.specialty?.name);
     delete register.specialty;
+
+    for (const staffRole of ["doctor", "nurse"]) {
+      register[staffRole] = register[staffRole]
+          ? await userFunctions.getStaffUid(register[staffRole], staffRole)
+          : null;
+    }
 
     if (patient?.uid == null) { // unknown patient
         const existingPatients = await patientRepository.getPatient(patient.identityDocument);

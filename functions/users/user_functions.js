@@ -2,10 +2,10 @@ const userRepository = require('./user_repository');
 const specialtyRepository = require('../specialty/specialty_repository');
 const specialtyFunctions = require('../specialty/specialty_functions');
 const registerFunctions = require('../register/register_functions');
+const registerRepository = require('../register/register_repository');
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { FieldValue } = require("firebase-admin/firestore");
-
-const maxSearchResults = 50;
+const { maxSearchResults } = require('../utils/search_utils');
 
 async function toUser(userData) {
   const { role, mail, firstName, lastName, specialtyId } = userData;
@@ -23,6 +23,73 @@ exports.resolveUser = async (uid) => {
 
   return userDoc?.exists ? await toUser(userDoc.data()) : null;
 };
+
+exports.getStaffUid = async (user, role) => {
+  const mail = user?.mail?.trim();
+  const uid = mail ? await userRepository.getUserUidByMail(mail) : null;
+  const userDoc = uid ? await userRepository.getUser(uid) : null;
+
+  if (userDoc?.data()?.role !== role) {
+    throw new HttpsError("not-found", "El usuario no existe.");
+  }
+
+  return uid;
+};
+
+exports.searchStaff = onCall(async (request) => {
+  console.log("Called 'searchStaff'")
+
+  if (!request.auth) {
+    throw new HttpsError(
+      "unauthenticated",
+      "Debes iniciar sesión."
+    );
+  }
+
+  const userDoc = await userRepository.getUser(request.auth.uid);
+  const userRole = userDoc.data()?.role;
+
+  if (userRole !== "doctor" && userRole !== "nurse") {
+    throw new HttpsError(
+      "permission-denied",
+      "No tienes permisos para consultar el personal."
+    );
+  }
+
+  const { role, text = "", specialty } = request.data ?? {};
+
+  if ((role !== "doctor" && role !== "nurse") || typeof text !== "string") {
+    throw new HttpsError("invalid-argument", "La búsqueda no es válida.");
+  }
+
+  const matches = (await userRepository.getUsersMatching(text))
+      .filter((doc) => doc.data().role === role);
+  const openRegisters = (await registerRepository.getOpenRegisters()).docs;
+  const neededSpecialtyIds = role === "doctor" && specialty?.name
+      ? await specialtyRepository.getSpecialtyAndSubspecialtyIds(
+          await specialtyRepository.getSpecialtyIdByName(specialty.name))
+      : new Set();
+
+  const staff = await Promise.all(matches.map(async (doc) => ({
+    user: await toUser(doc.data()),
+    openRegisters: openRegisters
+        .filter((register) => register.data()[role] === doc.id)
+        .length,
+    hasNeededSpecialty: neededSpecialtyIds.has(doc.data().specialtyId)
+  })));
+  const specialtyName = (member) => member.user.specialty?.name ?? "";
+
+  // Sorted by specialties first, then by specialty and workload
+  staff.sort((a, b) =>
+      b.hasNeededSpecialty - a.hasNeededSpecialty ||
+      specialtyName(a).localeCompare(specialtyName(b)) ||
+      a.openRegisters - b.openRegisters);
+
+  return {
+    staff: staff.slice(0, maxSearchResults),
+    hasMore: staff.length > maxSearchResults
+  };
+});
 
 exports.searchUsers = onCall(async (request) => {
   console.log("Called 'searchUsers'")

@@ -18,6 +18,18 @@ class AppUrgencias extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       theme: AppTheme.mainTheme,
+      builder: (context, child) => Actions(
+        actions: {
+          EditableTextTapOutsideIntent:
+              CallbackAction<EditableTextTapOutsideIntent>(
+                onInvoke: (intent) {
+                  intent.focusNode.unfocus();
+                  return null;
+                },
+              ),
+        },
+        child: child!,
+      ),
       initialRoute: AppRoutes.login,
       routes: AppRoutes.routes,
     );

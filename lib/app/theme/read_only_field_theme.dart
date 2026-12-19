@@ -11,10 +11,8 @@ class ReadOnlyFieldTheme extends ThemeExtension<ReadOnlyFieldTheme> {
     required this.border,
   });
 
-  InputDecoration applyTo(InputDecoration decoration) => decoration.copyWith(
-    fillColor: fillColor,
-    focusedBorder: border,
-  );
+  InputDecoration applyTo(InputDecoration decoration) =>
+      decoration.copyWith(fillColor: fillColor, focusedBorder: border);
 
   @override
   ReadOnlyFieldTheme copyWith({

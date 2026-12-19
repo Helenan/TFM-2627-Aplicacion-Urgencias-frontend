@@ -29,7 +29,7 @@ class AppDropdown<T> extends StatelessWidget {
                 .extension<ReadOnlyFieldTheme>()!
                 .applyTo(const InputDecoration())
           : const InputDecoration(),
-      onTap:() => FocusManager.instance.primaryFocus?.unfocus(),
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
     );
   }
 }
